@@ -424,6 +424,13 @@
       return -m * (1 - n / denom);
     }
 
+    function calcularSchwarzschild(r, m, n) {
+      const safeR = Math.max(0.05, Number(r) || 0.05);
+      const val = -m * (1 - n / safeR);
+      if (!Number.isFinite(val)) return -10;
+      return Math.max(-10, Math.min(5, val));
+    }
+
     function prepararCanvasHiDPI(canvas) {
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
@@ -449,18 +456,20 @@
       if (!info) return;
       const { ctx, w, h } = info;
       const { m, n } = obtenerParametros();
-      const valores = rLabels.map(x => calcularG00(x, m, n));
+      const valoresArc = rLabels.map(x => calcularG00(x, m, n));
+      const valoresSchw = rLabels.map(x => calcularSchwarzschild(x, m, n));
 
       ctx.clearRect(0, 0, w, h);
       const padL = 38;
       const padR = 12;
-      const padT = 14;
+      const padT = 18;
       const padB = 24;
       const plotW = Math.max(20, w - padL - padR);
       const plotH = Math.max(20, h - padT - padB);
 
-      const minV = Math.min(...valores, 0);
-      const maxV = Math.max(...valores, 0);
+      const todos = [...valoresArc, ...valoresSchw, 0];
+      const minV = Math.min(...todos);
+      const maxV = Math.max(...todos);
       const span = Math.max(1e-6, maxV - minV);
 
       ctx.strokeStyle = '#1e293b';
@@ -473,11 +482,27 @@
         ctx.stroke();
       }
 
+      // Curva Schwarzschild (punteada roja)
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      valoresSchw.forEach((val, idx) => {
+        const x = padL + (plotW * idx) / Math.max(1, valoresSchw.length - 1);
+        const y = padT + plotH - ((val - minV) / span) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      // Curva ARC (sólida cian)
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      valores.forEach((val, idx) => {
-        const x = padL + (plotW * idx) / Math.max(1, valores.length - 1);
+      valoresArc.forEach((val, idx) => {
+        const x = padL + (plotW * idx) / Math.max(1, valoresArc.length - 1);
         const y = padT + plotH - ((val - minV) / span) * plotH;
         if (idx === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -567,22 +592,40 @@
             type: 'line',
             data: {
               labels: rLabels,
-              datasets: [{
-                label: 'g00(r) Regularizado',
-                data: rLabels.map(x => calcularG00(x, m, n)),
-                borderColor: '#38bdf8',
-                backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                borderWidth: 2,
-                fill: true,
-                tension: 0.3,
-                pointRadius: 2.5
-              }]
+              datasets: [
+                {
+                  label: `ARC (ñ = ${n.toFixed(2)})`,
+                  data: rLabels.map(x => calcularG00(x, m, n)),
+                  borderColor: '#38bdf8',
+                  backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                  borderWidth: 2,
+                  fill: true,
+                  tension: 0.3,
+                  pointRadius: 2.5
+                },
+                {
+                  label: 'Schwarzschild',
+                  data: rLabels.map(x => calcularSchwarzschild(x, m, n)),
+                  borderColor: '#f87171',
+                  backgroundColor: 'rgba(248, 113, 113, 0.06)',
+                  borderWidth: 1.8,
+                  borderDash: [4, 4],
+                  fill: false,
+                  tension: 0.3,
+                  pointRadius: 2
+                }
+              ]
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
               animation: false,
-              plugins: { legend: { display: false } },
+              plugins: {
+                legend: {
+                  display: true,
+                  labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 10 } }
+                }
+              },
               scales: {
                 x: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#1e293b' } },
                 y: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#1e293b' } }
@@ -747,7 +790,11 @@
         badgeConv.textContent = `✔ FINITA: ${conv}`;
 
         if (graficaCurvatura) {
+          graficaCurvatura.data.datasets[0].label = `ARC (ñ = ${n.toFixed(2)})`;
           graficaCurvatura.data.datasets[0].data = rLabels.map(x => calcularG00(x, m, n));
+          if (graficaCurvatura.data.datasets[1]) {
+            graficaCurvatura.data.datasets[1].data = rLabels.map(x => calcularSchwarzschild(x, m, n));
+          }
           graficaCurvatura.update();
         } else {
           dibujarCurvaturaFallback();
@@ -874,7 +921,9 @@
 
       actualizarParametros();
       evaluarAcoplamientoSI();
-      dibujarCernFallback();
+      if (!graficaCern) {
+        dibujarCernFallback();
+      }
     });
   </script>
 </body>
