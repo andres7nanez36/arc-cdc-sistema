@@ -16,6 +16,7 @@
       --accent: #38bdf8;
       --success: #34d399;
       --danger: #f87171;
+      --warning: #fbbf24;
     }
 
     * {
@@ -117,6 +118,12 @@
       margin-bottom: 4px;
     }
 
+    .param-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
     input[type="range"],
     input[type="number"],
     input[type="text"],
@@ -197,7 +204,7 @@
 
     .canvas-box {
       position: relative;
-      height: 195px;
+      height: 205px;
       width: 100%;
       background: #090e1a;
       border: 1px solid var(--border);
@@ -259,10 +266,11 @@
 
         <div class="param-row">
           <div class="param-top">
-            <label for="f0-slider">Frecuencia base (f₀)</label>
+            <label for="f0-slider">Frecuencia sinc. / base (fₛ / f₀)</label>
             <span id="val-f0">117.072 Hz</span>
           </div>
           <input id="f0-slider" type="range" min="20" max="250" step="0.001" value="117.072" />
+          <div class="param-sub">fₛ = 117.072 Hz (sincronización) | f₀ = 117.000 Hz (referencia métrica ε)</div>
         </div>
 
         <div class="param-row">
@@ -349,9 +357,9 @@
       </div>
 
       <div class="info-box">
-        Dataset de referencia: <code>root://cms_single_electron_dataset.root (v3)</code><br>
-        Ficheros: 132 .root (155.79 GB) | Muestra: N = 61,761 eventos<br>
-        Precisión (q): 0.11077 GeV | Residuo Medio Purificado: 0.0540 GeV
+        Auditoría principal: <code>Dimuon_SingleMu.csv</code> | Muestra: N = 83,761 eventos (2,996 retenidos, 96.42% supresión)<br>
+        Umbral coherencia (ε): 0.11077 GeV (f₀ = 117.0 Hz) | Residuo Medio Purificado: 0.0554 GeV<br>
+        Trazabilidad NanoAOD: <code>SingleElectron</code> (132 .root, 155.79 GB)
       </div>
 
       <div class="canvas-box" style="margin-bottom: 10px;">
@@ -361,7 +369,7 @@
       <label for="input-datos-cern" style="display:block; font-size:11px; color:var(--text-label); margin-bottom:4px;">
         Serie numérica de entrada (separada por coma, espacio o punto y coma):
       </label>
-      <textarea id="input-datos-cern" placeholder="0.24, 0.25, 0.26, 0.255"></textarea>
+      <textarea id="input-datos-cern" placeholder="0.0554, 0.0548, 0.0561, 0.0552"></textarea>
 
       <div class="btn-row">
         <button id="btn-ejecutar" type="button">Ejecutar Prueba</button>
@@ -377,9 +385,10 @@
 
   <script>
     const rLabels = [0.1, 0.5, 1.0, 2.0, 3.5, 5.0, 7.0, 10.0];
-    const REF_RESIDUO_PURIFICADO = 0.0540;
+    const REF_RESIDUO_PURIFICADO = 0.0554;
     const REF_PRECISION_Q = 0.11077;
     const FREQ_NOMINAL = 117.072;
+    const FREQ_METRICA_F0 = 117.0;
     const N_INICIAL = 3.6;
     const M_INICIAL = 1.0;
     const R_INICIAL = 0.0;
@@ -387,6 +396,8 @@
     const C_SI = 299792458.0;
     const HBAR_SI = 1.054571817e-34;
     const M0_ELECTRON = 9.1093837139e-31;
+
+    let masaSiExacta = M0_ELECTRON;
 
     function calcularOmegaBase(nVal) {
       return (nVal * M0_ELECTRON * C_SI * C_SI) / HBAR_SI;
@@ -424,9 +435,9 @@
       return -m * (1 - n / denom);
     }
 
-    function calcularSchwarzschild(r, m, n) {
+    function calcularSchwarzschild(r, m) {
       const safeR = Math.max(0.05, Number(r) || 0.05);
-      const val = -m * (1 - n / safeR);
+      const val = -m * (1 - 1 / safeR);
       if (!Number.isFinite(val)) return -10;
       return Math.max(-10, Math.min(5, val));
     }
@@ -435,7 +446,7 @@
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(120, Math.floor(rect.width || canvas.parentElement.clientWidth || 300));
-      const h = Math.max(120, Math.floor(rect.height || canvas.parentElement.clientHeight || 195));
+      const h = Math.max(120, Math.floor(rect.height || canvas.parentElement.clientHeight || 205));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const targetW = Math.floor(w * dpr);
       const targetH = Math.floor(h * dpr);
@@ -457,10 +468,10 @@
       const { ctx, w, h } = info;
       const { m, n } = obtenerParametros();
       const valoresArc = rLabels.map(x => calcularG00(x, m, n));
-      const valoresSchw = rLabels.map(x => calcularSchwarzschild(x, m, n));
+      const valoresSchw = rLabels.map(x => calcularSchwarzschild(x, m));
 
       ctx.clearRect(0, 0, w, h);
-      const padL = 38;
+      const padL = 40;
       const padR = 12;
       const padT = 18;
       const padB = 24;
@@ -482,7 +493,6 @@
         ctx.stroke();
       }
 
-      // Curva Schwarzschild (punteada roja)
       ctx.save();
       ctx.setLineDash([4, 4]);
       ctx.strokeStyle = '#f87171';
@@ -497,9 +507,8 @@
       ctx.stroke();
       ctx.restore();
 
-      // Curva ARC (sólida cian)
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       valoresArc.forEach((val, idx) => {
         const x = padL + (plotW * idx) / Math.max(1, valoresArc.length - 1);
@@ -517,6 +526,19 @@
       ctx.fillText(`r=${rLabels[rLabels.length - 1]}`, padL + plotW - 28, h - 6);
     }
 
+    function calcularRangoCern(vals) {
+      if (!vals || !vals.length) {
+        return { minY: 0, maxY: 0.14 };
+      }
+      const minVal = Math.min(...vals, REF_RESIDUO_PURIFICADO);
+      const maxVal = Math.max(...vals, REF_PRECISION_Q);
+      const pad = Math.max(0.01, (maxVal - minVal) * 0.15);
+      return {
+        minY: Math.max(0, minVal - pad),
+        maxY: maxVal + pad
+      };
+    }
+
     function dibujarCernFallback() {
       const canvas = document.getElementById('chartCernPruebas');
       const info = prepararCanvasHiDPI(canvas);
@@ -524,12 +546,15 @@
       const { ctx, w, h } = info;
 
       ctx.clearRect(0, 0, w, h);
-      const padL = 38;
+      const padL = 42;
       const padR = 12;
       const padT = 14;
       const padB = 24;
       const plotW = Math.max(20, w - padL - padR);
       const plotH = Math.max(20, h - padT - padB);
+
+      const { minY, maxY } = calcularRangoCern(serieCernActual);
+      const spanY = Math.max(1e-6, maxY - minY);
 
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1;
@@ -543,8 +568,8 @@
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px system-ui, sans-serif';
-      ctx.fillText('0.35', 6, padT + 8);
-      ctx.fillText('0.15', 6, padT + plotH);
+      ctx.fillText(maxY.toFixed(3), 4, padT + 8);
+      ctx.fillText(minY.toFixed(3), 4, padT + plotH);
 
       if (!serieCernActual.length) {
         ctx.fillStyle = '#64748b';
@@ -555,14 +580,12 @@
         return;
       }
 
-      const minY = 0.15;
-      const maxY = 0.35;
       ctx.strokeStyle = '#34d399';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       serieCernActual.forEach((val, idx) => {
         const x = padL + (plotW * idx) / Math.max(1, serieCernActual.length - 1);
-        const norm = Math.max(0, Math.min(1, (val - minY) / (maxY - minY)));
+        const norm = (val - minY) / spanY;
         const y = padT + plotH - norm * plotH;
         if (idx === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -572,10 +595,10 @@
       ctx.fillStyle = '#34d399';
       serieCernActual.forEach((val, idx) => {
         const x = padL + (plotW * idx) / Math.max(1, serieCernActual.length - 1);
-        const norm = Math.max(0, Math.min(1, (val - minY) / (maxY - minY)));
+        const norm = (val - minY) / spanY;
         const y = padT + plotH - norm * plotH;
         ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.arc(x, y, 3.2, 0, Math.PI * 2);
         ctx.fill();
       });
     }
@@ -597,21 +620,21 @@
                   label: `ARC (ñ = ${n.toFixed(2)})`,
                   data: rLabels.map(x => calcularG00(x, m, n)),
                   borderColor: '#38bdf8',
-                  backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                  borderWidth: 2,
+                  backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                  borderWidth: 2.2,
                   fill: true,
-                  tension: 0.3,
+                  tension: 0.25,
                   pointRadius: 2.5
                 },
                 {
                   label: 'Schwarzschild',
-                  data: rLabels.map(x => calcularSchwarzschild(x, m, n)),
+                  data: rLabels.map(x => calcularSchwarzschild(x, m)),
                   borderColor: '#f87171',
                   backgroundColor: 'rgba(248, 113, 113, 0.06)',
                   borderWidth: 1.8,
                   borderDash: [4, 4],
                   fill: false,
-                  tension: 0.3,
+                  tension: 0.25,
                   pointRadius: 2
                 }
               ]
@@ -636,6 +659,7 @@
 
         if (elCern) {
           const ctxCern = elCern.getContext('2d');
+          const { minY, maxY } = calcularRangoCern([]);
           graficaCern = new Chart(ctxCern, {
             type: 'line',
             data: {
@@ -644,10 +668,10 @@
                 label: 'Convergencia CERN/CMS',
                 data: [],
                 borderColor: '#34d399',
-                backgroundColor: 'rgba(52, 211, 153, 0.15)',
-                borderWidth: 2,
+                backgroundColor: 'rgba(52, 211, 153, 0.16)',
+                borderWidth: 2.2,
                 fill: true,
-                tension: 0.25,
+                tension: 0.2,
                 pointRadius: 3
               }]
             },
@@ -659,8 +683,8 @@
               scales: {
                 x: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#1e293b' } },
                 y: {
-                  min: 0.15,
-                  max: 0.35,
+                  min: minY,
+                  max: maxY,
                   ticks: { color: '#94a3b8', font: { size: 9 } },
                   grid: { color: '#1e293b' }
                 }
@@ -688,15 +712,19 @@
         ctx3D.clearRect(0, 0, w, h);
 
         const { r, n, f0, m } = obtenerParametros();
-        const rows = 9;
-        const cols = 11;
+        const rows = 11;
+        const cols = 13;
 
-        const ratioFreq = Math.max(0.25, Math.min(2.5, f0 / FREQ_NOMINAL));
-        phase += 0.03 * ratioFreq;
-        const ang = phase * 0.35;
+        const ratioFreq = Math.max(0.25, Math.min(3.0, f0 / FREQ_NOMINAL));
+        phase += 0.032 * ratioFreq;
+        const ang = phase * 0.28;
         const cosA = Math.cos(ang);
         const sinA = Math.sin(ang);
         const puntos = [];
+
+        const gananciaEscala = 1 + (r / 10) * 0.65 + ((n - N_INICIAL) / 4.4) * 0.35;
+        const factorM = Math.pow(Math.max(0.2, Math.min(5, m)), 0.72);
+        const ampBase = Math.min(h * 0.25, 32 * gananciaEscala * factorM);
 
         for (let i = 0; i < rows; i++) {
           puntos[i] = [];
@@ -704,21 +732,22 @@
           for (let j = 0; j < cols; j++) {
             const u = (j / (cols - 1)) * 2 - 1;
             const dist = Math.sqrt(u * u + v * v);
-            const reg = n / (dist * n + n + r * 0.2);
-            const zAlt = Math.cos(dist * 4.2 - phase) * 16 * reg * Math.min(m, 2.5);
+            const reg = n / (dist * (n * 0.75) + n * 0.5 + r * 0.55);
+            const onda = Math.cos(dist * (4.6 + r * 0.25) - phase);
+            const zAlt = onda * ampBase * reg;
 
             const xRot = u * cosA - v * sinA;
             const yRot = u * sinA + v * cosA;
 
-            const px = w * 0.5 + xRot * w * 0.28 + yRot * w * 0.14;
-            const py = h * 0.55 + yRot * h * 0.18 - zAlt;
+            const px = w * 0.5 + xRot * w * 0.3 + yRot * w * 0.15;
+            const py = h * 0.54 + yRot * h * 0.19 - zAlt;
 
             puntos[i][j] = { x: px, y: py };
           }
         }
 
         ctx3D.strokeStyle = '#38bdf8';
-        ctx3D.lineWidth = 1.2;
+        ctx3D.lineWidth = 1.45;
         for (let i = 0; i < rows; i++) {
           ctx3D.beginPath();
           for (let j = 0; j < cols; j++) {
@@ -729,7 +758,8 @@
           ctx3D.stroke();
         }
 
-        ctx3D.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx3D.strokeStyle = 'rgba(56, 189, 248, 0.48)';
+        ctx3D.lineWidth = 1.05;
         for (let j = 0; j < cols; j++) {
           ctx3D.beginPath();
           for (let i = 0; i < rows; i++) {
@@ -793,7 +823,7 @@
           graficaCurvatura.data.datasets[0].label = `ARC (ñ = ${n.toFixed(2)})`;
           graficaCurvatura.data.datasets[0].data = rLabels.map(x => calcularG00(x, m, n));
           if (graficaCurvatura.data.datasets[1]) {
-            graficaCurvatura.data.datasets[1].data = rLabels.map(x => calcularSchwarzschild(x, m, n));
+            graficaCurvatura.data.datasets[1].data = rLabels.map(x => calcularSchwarzschild(x, m));
           }
           graficaCurvatura.update();
         } else {
@@ -803,7 +833,11 @@
 
       function evaluarAcoplamientoSI() {
         const { n } = obtenerParametros();
-        const mSi = leerNumeroSeguro('input-masa-si', M0_ELECTRON);
+        const rawMasa = inputMasaSi ? inputMasaSi.value.trim().replace(',', '.') : '';
+        const parsedMasa = parseFloat(rawMasa);
+        const mSi = Number.isFinite(parsedMasa) ? parsedMasa : masaSiExacta;
+        masaSiExacta = mSi;
+
         const omegaSi = leerNumeroSeguro('input-omega-si', calcularOmegaBase(n));
 
         if (mSi <= 0 || omegaSi <= 0) {
@@ -834,6 +868,7 @@
         if (mSlider) mSlider.value = String(M_INICIAL);
         actualizarParametros();
 
+        masaSiExacta = M0_ELECTRON;
         if (inputMasaSi) inputMasaSi.value = M0_ELECTRON.toExponential(10);
         if (inputOmegaSi) inputOmegaSi.value = calcularOmegaBase(N_INICIAL).toExponential(7);
         evaluarAcoplamientoSI();
@@ -854,16 +889,20 @@
         serieCernActual = nums;
         const media = nums.reduce((acc, v) => acc + v, 0) / nums.length;
         const diffRef = Math.abs(media - REF_RESIDUO_PURIFICADO);
+        const dentroUmbral = media <= REF_PRECISION_Q;
 
         estadoCern.textContent = `Ejecutado (N=${nums.length})`;
-        estadoCern.style.color = 'var(--success)';
+        estadoCern.style.color = dentroUmbral ? 'var(--success)' : 'var(--warning)';
 
         resultadoCern.innerHTML =
-          `Muestras: ${escaparHtml(String(nums.length))} | Media: ${escaparHtml(media.toFixed(5))}<br>` +
+          `Muestras: ${escaparHtml(String(nums.length))} | Media: ${escaparHtml(media.toFixed(5))} GeV<br>` +
           `Ref. Residuo Purificado: ${REF_RESIDUO_PURIFICADO.toFixed(4)} GeV | ` +
           `ΔRef: ${escaparHtml(diffRef.toFixed(5))} | Precisión q: ${REF_PRECISION_Q.toFixed(5)} GeV`;
 
         if (graficaCern) {
+          const { minY, maxY } = calcularRangoCern(nums);
+          graficaCern.options.scales.y.min = minY;
+          graficaCern.options.scales.y.max = maxY;
           graficaCern.data.labels = nums.map((_, idx) => `#${idx + 1}`);
           graficaCern.data.datasets[0].data = nums;
           graficaCern.update();
@@ -893,8 +932,9 @@
 
       if (btnDesacoplar) {
         btnDesacoplar.addEventListener('click', () => {
-          const actualM = leerNumeroSeguro('input-masa-si', M0_ELECTRON);
-          inputMasaSi.value = (actualM * 2).toExponential(6);
+          const actualM = leerNumeroSeguro('input-masa-si', masaSiExacta);
+          masaSiExacta = actualM * 2;
+          inputMasaSi.value = masaSiExacta.toExponential(10);
           evaluarAcoplamientoSI();
         });
       }
@@ -902,6 +942,7 @@
       if (btnResetElectron) {
         btnResetElectron.addEventListener('click', () => {
           const { n } = obtenerParametros();
+          masaSiExacta = M0_ELECTRON;
           inputMasaSi.value = M0_ELECTRON.toExponential(10);
           inputOmegaSi.value = calcularOmegaBase(n).toExponential(7);
           evaluarAcoplamientoSI();
@@ -914,7 +955,7 @@
 
       if (btnEjemplo) {
         btnEjemplo.addEventListener('click', () => {
-          inputDatos.value = '0.24, 0.25, 0.26, 0.255';
+          inputDatos.value = '0.0554, 0.0548, 0.0561, 0.0552';
           ejecutarPruebaCern();
         });
       }
