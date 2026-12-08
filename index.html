@@ -874,15 +874,49 @@
         evaluarAcoplamientoSI();
       }
 
+      function parsearSerieCern(textoCrudo) {
+        const limpio = String(textoCrudo || '').replace(/^[\s,;]+|[\s,;]+$/g, '');
+        if (!limpio) {
+          return { validos: [], invalidos: [], vacio: true };
+        }
+
+        const tokens = limpio.split(/[\s,;]+/).filter(Boolean);
+        const patronNumeroEstricto = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+        const validos = [];
+        const invalidos = [];
+
+        tokens.forEach(tokenOriginal => {
+          const normalizado = tokenOriginal.replace(',', '.');
+          if (patronNumeroEstricto.test(normalizado)) {
+            const valor = Number(normalizado);
+            if (Number.isFinite(valor)) {
+              validos.push(valor);
+              return;
+            }
+          }
+          invalidos.push(tokenOriginal);
+        });
+
+        return { validos, invalidos, vacio: false };
+      }
+
       function ejecutarPruebaCern() {
-        const raw = inputDatos.value.trim();
-        const partes = raw.split(/[\s,;]+/).map(x => x.replace(',', '.')).filter(Boolean);
-        const nums = partes.map(Number).filter(v => Number.isFinite(v));
+        if (!inputDatos) return;
+        const { validos: nums, invalidos, vacio } = parsearSerieCern(inputDatos.value);
+
+        if (vacio) {
+          estadoCern.textContent = 'Campo vacío';
+          estadoCern.style.color = 'var(--danger)';
+          resultadoCern.innerHTML = `<span style="color: var(--danger);">Ingresa una serie numérica antes de ejecutar la prueba.</span>`;
+          return;
+        }
 
         if (!nums.length) {
-          estadoCern.textContent = 'Sin datos válidos';
+          estadoCern.textContent = 'Entrada inválida';
           estadoCern.style.color = 'var(--danger)';
-          resultadoCern.innerHTML = `<span style="color: var(--danger);">Ingresa al menos un valor numérico válido.</span>`;
+          resultadoCern.innerHTML =
+            `<span style="color: var(--danger);">No se encontraron valores numéricos válidos.</span><br>` +
+            `<span style="color: var(--text-muted);">Descartados: ${escaparHtml(invalidos.join(', '))}</span>`;
           return;
         }
 
@@ -891,13 +925,23 @@
         const diffRef = Math.abs(media - REF_RESIDUO_PURIFICADO);
         const dentroUmbral = media <= REF_PRECISION_Q;
 
-        estadoCern.textContent = `Ejecutado (N=${nums.length})`;
-        estadoCern.style.color = dentroUmbral ? 'var(--success)' : 'var(--warning)';
+        if (invalidos.length) {
+          estadoCern.textContent = `Ejecutado (N=${nums.length}, ${invalidos.length} descartados)`;
+          estadoCern.style.color = 'var(--warning)';
+        } else {
+          estadoCern.textContent = `Ejecutado (N=${nums.length})`;
+          estadoCern.style.color = dentroUmbral ? 'var(--success)' : 'var(--warning)';
+        }
+
+        const avisoDescartados = invalidos.length
+          ? `<br><span style="color: var(--warning);">Descartados (no numéricos): ${escaparHtml(invalidos.join(', '))}</span>`
+          : '';
 
         resultadoCern.innerHTML =
           `Muestras: ${escaparHtml(String(nums.length))} | Media: ${escaparHtml(media.toFixed(5))} GeV<br>` +
           `Ref. Residuo Purificado: ${REF_RESIDUO_PURIFICADO.toFixed(4)} GeV | ` +
-          `ΔRef: ${escaparHtml(diffRef.toFixed(5))} | Precisión q: ${REF_PRECISION_Q.toFixed(5)} GeV`;
+          `ΔRef: ${escaparHtml(diffRef.toFixed(5))} | Precisión q: ${REF_PRECISION_Q.toFixed(5)} GeV` +
+          avisoDescartados;
 
         if (graficaCern) {
           const { minY, maxY } = calcularRangoCern(nums);
