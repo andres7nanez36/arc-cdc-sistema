@@ -288,7 +288,7 @@
 
       <div class="status-bar">
         <div>Métrica g00(r): <strong id="val-metrica">0.000</strong></div>
-        <div id="badge-conv" class="badge-ok">✔ FINITA: 0.256</div>
+        <div id="badge-conv" class="badge-ok">✔ FINITA: 0.2778</div>
       </div>
     </div>
 
@@ -388,7 +388,6 @@
     const REF_RESIDUO_PURIFICADO = 0.0554;
     const REF_PRECISION_Q = 0.11077;
     const FREQ_NOMINAL = 117.072;
-    const FREQ_METRICA_F0 = 117.0;
     const N_INICIAL = 3.6;
     const M_INICIAL = 1.0;
     const R_INICIAL = 0.0;
@@ -810,7 +809,8 @@
       function actualizarParametros() {
         const { r, n, f0, m } = obtenerParametros();
         const g00 = calcularG00(r, m, n);
-        const conv = (0.256 + (m - 1) * 0.004 - r * 0.001 + (n - 3.6) * 0.002).toFixed(3);
+        const finitaRef = n > 0 ? 1 / n : 0;
+        const conv = finitaRef.toFixed(4);
 
         valR.textContent = r.toFixed(2);
         valN.textContent = n.toFixed(2);
@@ -870,7 +870,7 @@
 
         masaSiExacta = M0_ELECTRON;
         if (inputMasaSi) inputMasaSi.value = M0_ELECTRON.toExponential(10);
-        if (inputOmegaSi) inputOmegaSi.value = calcularOmegaBase(N_INICIAL).toExponential(7);
+        if (inputOmegaSi) inputOmegaSi.value = calcularOmegaBase(N_INICIAL).toExponential(10);
         evaluarAcoplamientoSI();
       }
 
@@ -976,9 +976,15 @@
 
       if (btnDesacoplar) {
         btnDesacoplar.addEventListener('click', () => {
-          const actualM = leerNumeroSeguro('input-masa-si', masaSiExacta);
+          const rawMasa = inputMasaSi ? inputMasaSi.value.trim().replace(',', '.') : '';
+          const parsedMasa = parseFloat(rawMasa);
+          if (rawMasa !== '' && !Number.isFinite(parsedMasa)) {
+            resultadoSi.innerHTML = `<span style="color: var(--danger);">Error: el valor de masa m no es numérico.</span>`;
+            return;
+          }
+          const actualM = Number.isFinite(parsedMasa) ? parsedMasa : masaSiExacta;
           masaSiExacta = actualM * 2;
-          inputMasaSi.value = masaSiExacta.toExponential(10);
+          if (inputMasaSi) inputMasaSi.value = masaSiExacta.toExponential(10);
           evaluarAcoplamientoSI();
         });
       }
@@ -987,8 +993,8 @@
         btnResetElectron.addEventListener('click', () => {
           const { n } = obtenerParametros();
           masaSiExacta = M0_ELECTRON;
-          inputMasaSi.value = M0_ELECTRON.toExponential(10);
-          inputOmegaSi.value = calcularOmegaBase(n).toExponential(7);
+          if (inputMasaSi) inputMasaSi.value = M0_ELECTRON.toExponential(10);
+          if (inputOmegaSi) inputOmegaSi.value = calcularOmegaBase(n).toExponential(10);
           evaluarAcoplamientoSI();
         });
       }
@@ -999,7 +1005,7 @@
 
       if (btnEjemplo) {
         btnEjemplo.addEventListener('click', () => {
-          inputDatos.value = '0.0554, 0.0548, 0.0561, 0.0552';
+          if (inputDatos) inputDatos.value = '0.0554, 0.0548, 0.0561, 0.0552';
           ejecutarPruebaCern();
         });
       }
