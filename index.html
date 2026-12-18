@@ -161,8 +161,8 @@
       gap: 8px;
     }
 
-    .badge-ok {
-      color: var(--success);
+    .badge-ref {
+      color: var(--accent);
       font-weight: 600;
     }
 
@@ -237,7 +237,7 @@
   <div class="container">
     <div class="header-banner">
       <h1>ARC / Ley del Todo — Sistema de Coherencia y Auditoría</h1>
-      <span class="version-pill">v2.5 Verificado • ñ = 3.6</span>
+      <span class="version-pill">v2.5 Auditado • ñ = 3.6</span>
     </div>
 
     <!-- 1. PARÁMETROS DEL MODELO -->
@@ -270,7 +270,7 @@
             <span id="val-f0">117.072 Hz</span>
           </div>
           <input id="f0-slider" type="range" min="20" max="250" step="0.001" value="117.072" />
-          <div class="param-sub">fₛ = 117.072 Hz (sincronización) | f₀ = 117.000 Hz (referencia métrica ε)</div>
+          <div class="param-sub">Control único: fₛ = 117.072 Hz (sincronización) | Referencia ε: f₀ = 117.000 Hz</div>
         </div>
 
         <div class="param-row">
@@ -287,16 +287,16 @@
       </div>
 
       <div class="status-bar">
-        <div>Métrica g00(r): <strong id="val-metrica">0.000</strong></div>
-        <div id="badge-conv" class="badge-ok">✔ FINITA: 0.2778</div>
+        <div>Perfil efectivo g00(r): <strong id="val-metrica">0.000</strong></div>
+        <div id="badge-conv" class="badge-ref">Ref. F(0) = 1/ñ: 0.2778</div>
       </div>
     </div>
 
     <!-- 2. AUDITORÍA DE ACOPLAMIENTO SI -->
     <div class="card">
       <div class="card-header">
-        <span class="card-title">02. Auditoría de Acoplamiento SI (ñ·m·c² = ħ·ω)</span>
-        <span class="card-tag">Verificación ñ_calc</span>
+        <span class="card-title">02. Auditoría de Acoplamiento SI (cociente ħ·ω / m·c²)</span>
+        <span class="card-tag">Calibración por estado</span>
       </div>
 
       <div class="grid-2">
@@ -316,9 +316,9 @@
       </div>
 
       <div class="btn-row">
-        <button id="btn-verificar-si" type="button">Verificar Par (m, ω) (Sostiene ñ)</button>
-        <button id="btn-desacoplar" class="btn-secondary" type="button">Duplicar solo m (Rompe ñ)</button>
-        <button id="btn-reset-electron" class="btn-secondary" type="button">Restaurar Electrón Base</button>
+        <button id="btn-verificar-si" type="button">Verificar Par (m, ω)</button>
+        <button id="btn-desacoplar" class="btn-secondary" type="button">Duplicar solo m (Sensibilidad)</button>
+        <button id="btn-reset-electron" class="btn-secondary" type="button">Calibrar ω para Electrón y ñ</button>
       </div>
 
       <div id="resultado-si" class="output-box">
@@ -331,7 +331,7 @@
       <div class="card" style="margin-bottom: 0;">
         <div class="card-header">
           <span class="card-title">03. Curvatura Radial</span>
-          <span class="card-tag">g00 vs r</span>
+          <span id="tag-curvatura" class="card-tag">g00 vs r (clip [-10, 5])</span>
         </div>
         <div class="canvas-box">
           <canvas id="chartCurvatura"></canvas>
@@ -357,8 +357,8 @@
       </div>
 
       <div class="info-box">
-        Auditoría principal: <code>Dimuon_SingleMu.csv</code> | Muestra: N = 83,761 eventos (2,996 retenidos, 96.42% supresión)<br>
-        Umbral coherencia (ε): 0.11077 GeV (f₀ = 117.0 Hz) | Residuo Medio Purificado: 0.0554 GeV<br>
+        Referencia documental: <code>Dimuon_SingleMu.csv</code> (N = 83,761; 2,996 retenidos; N_op y p_emp pendientes de ejecución local)<br>
+        Umbral coherencia (ε): 0.11077 GeV (f₀ = 117.0 Hz) | Media uniforme teórica (ε/2): 0.05539 GeV | Ref. 0.0554 GeV<br>
         Trazabilidad NanoAOD: <code>SingleElectron</code> (132 .root, 155.79 GB)
       </div>
 
@@ -387,6 +387,7 @@
     const rLabels = [0.1, 0.5, 1.0, 2.0, 3.5, 5.0, 7.0, 10.0];
     const REF_RESIDUO_PURIFICADO = 0.0554;
     const REF_PRECISION_Q = 0.11077;
+    const REF_MEDIA_UNIFORME = REF_PRECISION_Q / 2;
     const FREQ_NOMINAL = 117.072;
     const N_INICIAL = 3.6;
     const M_INICIAL = 1.0;
@@ -397,15 +398,16 @@
     const M0_ELECTRON = 9.1093837139e-31;
 
     let masaSiExacta = M0_ELECTRON;
-
-    function calcularOmegaBase(nVal) {
-      return (nVal * M0_ELECTRON * C_SI * C_SI) / HBAR_SI;
-    }
-
     let graficaCurvatura = null;
     let graficaCern = null;
     let serieCernActual = [];
     let phase = 0;
+    let rafId3D = null;
+    let isPaused3D = false;
+
+    function calcularOmegaBase(nVal) {
+      return (nVal * M0_ELECTRON * C_SI * C_SI) / HBAR_SI;
+    }
 
     function escaparHtml(texto) {
       const div = document.createElement('div');
@@ -434,11 +436,22 @@
       return -m * (1 - n / denom);
     }
 
-    function calcularSchwarzschild(r, m) {
+    function calcularSchwarzschildRaw(r, m) {
       const safeR = Math.max(0.05, Number(r) || 0.05);
-      const val = -m * (1 - 1 / safeR);
+      return -m * (1 - 1 / safeR);
+    }
+
+    function calcularSchwarzschild(r, m) {
+      const val = calcularSchwarzschildRaw(r, m);
       if (!Number.isFinite(val)) return -10;
       return Math.max(-10, Math.min(5, val));
+    }
+
+    function hayRecorteSchwarzschild(m) {
+      return rLabels.some(x => {
+        const raw = calcularSchwarzschildRaw(x, m);
+        return raw < -10 || raw > 5;
+      });
     }
 
     function prepararCanvasHiDPI(canvas) {
@@ -529,7 +542,7 @@
       if (!vals || !vals.length) {
         return { minY: 0, maxY: 0.14 };
       }
-      const minVal = Math.min(...vals, REF_RESIDUO_PURIFICADO);
+      const minVal = Math.min(...vals, REF_MEDIA_UNIFORME);
       const maxVal = Math.max(...vals, REF_PRECISION_Q);
       const pad = Math.max(0.01, (maxVal - minVal) * 0.15);
       return {
@@ -626,7 +639,7 @@
                   pointRadius: 2.5
                 },
                 {
-                  label: 'Schwarzschild',
+                  label: 'Schwarzschild (clip)',
                   data: rLabels.map(x => calcularSchwarzschild(x, m)),
                   borderColor: '#f87171',
                   backgroundColor: 'rgba(248, 113, 113, 0.06)',
@@ -702,9 +715,13 @@
       if (!canvas3D) return;
 
       function frame() {
+        if (isPaused3D) {
+          rafId3D = null;
+          return;
+        }
         const info = prepararCanvasHiDPI(canvas3D);
         if (!info) {
-          requestAnimationFrame(frame);
+          rafId3D = requestAnimationFrame(frame);
           return;
         }
         const { ctx: ctx3D, w, h } = info;
@@ -769,10 +786,25 @@
           ctx3D.stroke();
         }
 
-        requestAnimationFrame(frame);
+        rafId3D = requestAnimationFrame(frame);
       }
 
-      requestAnimationFrame(frame);
+      rafId3D = requestAnimationFrame(frame);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          isPaused3D = true;
+          if (rafId3D !== null) {
+            cancelAnimationFrame(rafId3D);
+            rafId3D = null;
+          }
+        } else {
+          isPaused3D = false;
+          if (rafId3D === null) {
+            rafId3D = requestAnimationFrame(frame);
+          }
+        }
+      });
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -791,6 +823,7 @@
       const valM = document.getElementById('val-m');
       const valMetrica = document.getElementById('val-metrica');
       const badgeConv = document.getElementById('badge-conv');
+      const tagCurvatura = document.getElementById('tag-curvatura');
 
       const inputMasaSi = document.getElementById('input-masa-si');
       const inputOmegaSi = document.getElementById('input-omega-si');
@@ -817,7 +850,13 @@
         valF0.textContent = `${f0.toFixed(3)} Hz`;
         valM.textContent = m.toFixed(2);
         valMetrica.textContent = g00.toFixed(3);
-        badgeConv.textContent = `✔ FINITA: ${conv}`;
+        badgeConv.textContent = `Ref. F(0) = 1/ñ: ${conv}`;
+
+        if (tagCurvatura) {
+          tagCurvatura.textContent = hayRecorteSchwarzschild(m)
+            ? 'g00 vs r (SATURADO [-10, 5])'
+            : 'g00 vs r (clip [-10, 5])';
+        }
 
         if (graficaCurvatura) {
           graficaCurvatura.data.datasets[0].label = `ARC (ñ = ${n.toFixed(2)})`;
@@ -850,15 +889,15 @@
         const nCalc = energiaCuantica / energiaReposo;
         const residuoEnergia = (n * energiaReposo) - energiaCuantica;
         const errorRelativo = Math.abs(nCalc - n) / n;
-        const sostiene = errorRelativo < 1e-4;
+        const coincide = errorRelativo < 1e-4;
 
         resultadoSi.innerHTML =
           `<span style="white-space:nowrap;">m = ${escaparHtml(mSi.toExponential(6))} kg</span> | ` +
           `<span style="white-space:nowrap;">ω = ${escaparHtml(omegaSi.toExponential(6))} rad/s</span><br>` +
           `ñ_calc = (ħ·ω)/(m·c²) = ${escaparHtml(nCalc.toFixed(6))} | Objetivo ñ = ${escaparHtml(n.toFixed(6))}<br>` +
           `Residuo R = ñ·m·c² - ħ·ω = <span style="white-space:nowrap;">${escaparHtml(residuoEnergia.toExponential(3))} J</span> | ` +
-          `<span style="color:${sostiene ? 'var(--success)' : 'var(--danger)'};">` +
-          `${sostiene ? '✔ SOSTIENE CONSTANTE' : '✖ ROMPE ACOPLAMIENTO'}</span>`;
+          `<span style="color:${coincide ? 'var(--success)' : 'var(--warning)'};">` +
+          `${coincide ? '✔ COINCIDE CON ESTADO ACTUAL' : '△ DESVIACIÓN RESPECTO A ñ (calibración dependiente del estado)'}</span>`;
       }
 
       function restaurarValoresIniciales() {
@@ -923,6 +962,7 @@
         serieCernActual = nums;
         const media = nums.reduce((acc, v) => acc + v, 0) / nums.length;
         const diffRef = Math.abs(media - REF_RESIDUO_PURIFICADO);
+        const diffUnif = Math.abs(media - REF_MEDIA_UNIFORME);
         const dentroUmbral = media <= REF_PRECISION_Q;
 
         if (invalidos.length) {
@@ -939,8 +979,9 @@
 
         resultadoCern.innerHTML =
           `Muestras: ${escaparHtml(String(nums.length))} | Media: ${escaparHtml(media.toFixed(5))} GeV<br>` +
-          `Ref. Residuo Purificado: ${REF_RESIDUO_PURIFICADO.toFixed(4)} GeV | ` +
-          `ΔRef: ${escaparHtml(diffRef.toFixed(5))} | Precisión q: ${REF_PRECISION_Q.toFixed(5)} GeV` +
+          `Ref: ${REF_RESIDUO_PURIFICADO.toFixed(4)} GeV (ΔRef: ${escaparHtml(diffRef.toFixed(5))}) | ` +
+          `ε/2: ${REF_MEDIA_UNIFORME.toFixed(5)} GeV (Δε/2: ${escaparHtml(diffUnif.toFixed(5))}) | ` +
+          `ε: ${REF_PRECISION_Q.toFixed(5)} GeV` +
           avisoDescartados;
 
         if (graficaCern) {
@@ -1009,6 +1050,11 @@
           ejecutarPruebaCern();
         });
       }
+
+      window.addEventListener('resize', () => {
+        if (!graficaCurvatura) dibujarCurvaturaFallback();
+        if (!graficaCern) dibujarCernFallback();
+      });
 
       actualizarParametros();
       evaluarAcoplamientoSI();
