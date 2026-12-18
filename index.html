@@ -43,12 +43,18 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
       margin-bottom: 14px;
       padding: 10px 14px;
       background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 10px;
+      min-width: 0;
+    }
+
+    .header-banner > div {
+      flex: 1 1 260px;
+      min-width: 0;
     }
 
     .header-banner h1 {
@@ -61,6 +67,7 @@
       font-size: 11px;
       color: var(--text-muted);
       margin-top: 2px;
+      overflow-wrap: anywhere;
     }
 
     .version-pill {
@@ -71,6 +78,7 @@
       padding: 2px 8px;
       border-radius: 999px;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .grid-2 {
@@ -101,11 +109,13 @@
       margin-bottom: 10px;
       gap: 8px;
       flex-wrap: wrap;
+      min-width: 0;
     }
 
     .card-title {
       font-size: 14px;
       font-weight: 700;
+      min-width: 0;
     }
 
     .card-tag {
@@ -114,6 +124,8 @@
       background: rgba(56, 189, 248, 0.12);
       padding: 2px 8px;
       border-radius: 999px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
 
     .param-row {
@@ -266,7 +278,7 @@
         <h1>ARC / Sistema CDC — Coherencia y Auditoría</h1>
         <div class="header-sub">Piloto v4 en fase abierta • DOI: 10.5281/zenodo.23598038 • Sin universalidad m–ω ni cierre métrico</div>
       </div>
-      <span class="version-pill">v2.6 Sincronizado • ñ = 3.6</span>
+      <span class="version-pill">v2.7 Sincronizado • ñ = 3.6</span>
     </div>
 
     <!-- 1. PARÁMETROS DEL MODELO -->
@@ -375,6 +387,7 @@
         <div class="canvas-box">
           <canvas id="canvasTopo3D"></canvas>
         </div>
+        <div class="param-sub">Visualización dinámica de fase/regulación; no representa directamente los nodos k = 9, 18, 27.</div>
       </div>
     </div>
 
@@ -387,7 +400,7 @@
 
       <div class="info-box">
         Antecedente documental: <code>Dimuon_SingleMu.csv</code> (N = 83,761; 2,996 pares retenidos; N_op y p_emp del nulo modular pendientes de corrida local)<br>
-        Umbral coherencia (ε, ħ=c=1): 0.11077 GeV (f₀ = 117.0 Hz) | Media uniforme teórica (ε/2): 0.05539 GeV | Ref. 0.0554 GeV<br>
+        Umbral coherencia (ε, ħ=c=1): 0.11077 GeV (f₀ = 117.0 Hz) | Media uniforme teórica (ε/2): 0.055385 GeV (red. 0.05539 GeV) | Ref. 0.0554 GeV<br>
         Trazabilidad NanoAOD: <code>SingleElectron</code> (132 .root, 155.79 GB)
       </div>
 
@@ -1013,7 +1026,7 @@
         resultadoCern.innerHTML =
           `Muestras: ${escaparHtml(String(nums.length))} | Media: ${escaparHtml(media.toFixed(5))} GeV<br>` +
           `Ref: ${REF_RESIDUO_PURIFICADO.toFixed(4)} GeV (ΔRef: ${escaparHtml(diffRef.toFixed(5))}) | ` +
-          `ε/2: ${REF_MEDIA_UNIFORME.toFixed(5)} GeV (Δε/2: ${escaparHtml(diffUnif.toFixed(5))}) | ` +
+          `ε/2: ${REF_MEDIA_UNIFORME.toFixed(6)} GeV (Δε/2: ${escaparHtml(diffUnif.toFixed(5))}) | ` +
           `ε: ${REF_PRECISION_Q.toFixed(5)} GeV` +
           avisoDescartados;
 
