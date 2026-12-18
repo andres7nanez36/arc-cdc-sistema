@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ARC / Ley del Todo — Simulador y Auditoría</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>ARC / Sistema CDC — Simulador y Auditoría</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -57,6 +57,12 @@
       color: var(--text);
     }
 
+    .header-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
     .version-pill {
       font-size: 11px;
       color: var(--success);
@@ -64,6 +70,7 @@
       border: 1px solid rgba(52, 211, 153, 0.3);
       padding: 2px 8px;
       border-radius: 999px;
+      white-space: nowrap;
     }
 
     .grid-2 {
@@ -84,6 +91,7 @@
       border-radius: 10px;
       padding: 14px;
       margin-bottom: 14px;
+      min-width: 0;
     }
 
     .card-header {
@@ -92,6 +100,7 @@
       align-items: center;
       margin-bottom: 10px;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .card-title {
@@ -109,6 +118,7 @@
 
     .param-row {
       margin-bottom: 10px;
+      min-width: 0;
     }
 
     .param-top {
@@ -116,6 +126,7 @@
       justify-content: space-between;
       font-size: 12px;
       margin-bottom: 4px;
+      gap: 8px;
     }
 
     .param-sub {
@@ -159,6 +170,12 @@
       margin-top: 8px;
       flex-wrap: wrap;
       gap: 8px;
+      min-width: 0;
+    }
+
+    .status-bar > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .badge-ref {
@@ -228,6 +245,15 @@
       margin-bottom: 10px;
     }
 
+    .footer-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 10px 14px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
     code {
       color: var(--accent);
     }
@@ -236,21 +262,24 @@
 <body>
   <div class="container">
     <div class="header-banner">
-      <h1>ARC / Ley del Todo — Sistema de Coherencia y Auditoría</h1>
-      <span class="version-pill">v2.5 Auditado • ñ = 3.6</span>
+      <div>
+        <h1>ARC / Sistema CDC — Coherencia y Auditoría</h1>
+        <div class="header-sub">Piloto v4 en fase abierta • DOI: 10.5281/zenodo.23598038 • Sin universalidad m–ω ni cierre métrico</div>
+      </div>
+      <span class="version-pill">v2.6 Sincronizado • ñ = 3.6</span>
     </div>
 
     <!-- 1. PARÁMETROS DEL MODELO -->
     <div class="card">
       <div class="card-header">
         <span class="card-title">01. Parámetros del Modelo (ñ = 3.6)</span>
-        <span class="card-tag">ARC / CDC</span>
+        <span class="card-tag">ARC / CDC • Perfil efectivo</span>
       </div>
 
       <div class="grid-2">
         <div class="param-row">
           <div class="param-top">
-            <label for="r-slider">Radio / Escala (r)</label>
+            <label for="r-slider">Radio / Escala (r, con L₀ = 1 norm.)</label>
             <span id="val-r">0.00</span>
           </div>
           <input id="r-slider" type="range" min="0" max="10" step="0.05" value="0" />
@@ -270,7 +299,7 @@
             <span id="val-f0">117.072 Hz</span>
           </div>
           <input id="f0-slider" type="range" min="20" max="250" step="0.001" value="117.072" />
-          <div class="param-sub">Control único: fₛ = 117.072 Hz (sincronización) | Referencia ε: f₀ = 117.000 Hz</div>
+          <div class="param-sub">Control único: fₛ = 117.072 Hz (sincronización) | Base ε: f₀ = 117.000 Hz (Δf = 0.072 Hz)</div>
         </div>
 
         <div class="param-row">
@@ -287,8 +316,8 @@
       </div>
 
       <div class="status-bar">
-        <div>Perfil efectivo g00(r): <strong id="val-metrica">0.000</strong></div>
-        <div id="badge-conv" class="badge-ref">Ref. F(0) = 1/ñ: 0.2778</div>
+        <div>Perfil efectivo g₀₀(r): <strong id="val-metrica">0.000</strong></div>
+        <div id="badge-conv" class="badge-ref">Ref. F(0) = 1/ñ: 0.2778 (cota escala)</div>
       </div>
     </div>
 
@@ -330,8 +359,8 @@
     <div class="grid-2" style="margin-bottom: 14px;">
       <div class="card" style="margin-bottom: 0;">
         <div class="card-header">
-          <span class="card-title">03. Curvatura Radial</span>
-          <span id="tag-curvatura" class="card-tag">g00 vs r (clip [-10, 5])</span>
+          <span class="card-title">03. Perfil Efectivo Radial</span>
+          <span id="tag-curvatura" class="card-tag">g₀₀ vs r (clip [-10, 5])</span>
         </div>
         <div class="canvas-box">
           <canvas id="chartCurvatura"></canvas>
@@ -352,13 +381,13 @@
     <!-- 4. SIMULADOR DE CONVERGENCIA CERN/CMS -->
     <div class="card">
       <div class="card-header">
-        <span class="card-title">05. Pruebas de Convergencia CERN/CMS</span>
-        <span class="card-tag">Auditoría de Residuos</span>
+        <span class="card-title">05. Chequeo de Ventana Local CERN/CMS</span>
+        <span class="card-tag">Complemento de auditoría (no sustituye nulo Python)</span>
       </div>
 
       <div class="info-box">
-        Referencia documental: <code>Dimuon_SingleMu.csv</code> (N = 83,761; 2,996 retenidos; N_op y p_emp pendientes de ejecución local)<br>
-        Umbral coherencia (ε): 0.11077 GeV (f₀ = 117.0 Hz) | Media uniforme teórica (ε/2): 0.05539 GeV | Ref. 0.0554 GeV<br>
+        Antecedente documental: <code>Dimuon_SingleMu.csv</code> (N = 83,761; 2,996 pares retenidos; N_op y p_emp del nulo modular pendientes de corrida local)<br>
+        Umbral coherencia (ε, ħ=c=1): 0.11077 GeV (f₀ = 117.0 Hz) | Media uniforme teórica (ε/2): 0.05539 GeV | Ref. 0.0554 GeV<br>
         Trazabilidad NanoAOD: <code>SingleElectron</code> (132 .root, 155.79 GB)
       </div>
 
@@ -380,6 +409,10 @@
       <div id="resultado-cern" class="output-box">
         <span style="color: var(--text-muted);">Aún no se han ejecutado pruebas en esta sesión.</span>
       </div>
+    </div>
+
+    <div class="footer-note">
+      Alcance: perfil efectivo acotado (no prueba finitud de invariantes R, R_μν R^μν, Kretschmann ni ∇_μ T^μν = 0). Residuos ~10⁻²⁴ J corresponden a tolerancia numérica / coma flotante.
     </div>
   </div>
 
@@ -629,7 +662,7 @@
               labels: rLabels,
               datasets: [
                 {
-                  label: `ARC (ñ = ${n.toFixed(2)})`,
+                  label: `ARC perfil (ñ = ${n.toFixed(2)})`,
                   data: rLabels.map(x => calcularG00(x, m, n)),
                   borderColor: '#38bdf8',
                   backgroundColor: 'rgba(56, 189, 248, 0.16)',
@@ -677,7 +710,7 @@
             data: {
               labels: [],
               datasets: [{
-                label: 'Convergencia CERN/CMS',
+                label: 'Ventana CERN/CMS',
                 data: [],
                 borderColor: '#34d399',
                 backgroundColor: 'rgba(52, 211, 153, 0.16)',
@@ -850,16 +883,16 @@
         valF0.textContent = `${f0.toFixed(3)} Hz`;
         valM.textContent = m.toFixed(2);
         valMetrica.textContent = g00.toFixed(3);
-        badgeConv.textContent = `Ref. F(0) = 1/ñ: ${conv}`;
+        badgeConv.textContent = `Ref. F(0) = 1/ñ: ${conv} (cota escala)`;
 
         if (tagCurvatura) {
           tagCurvatura.textContent = hayRecorteSchwarzschild(m)
-            ? 'g00 vs r (SATURADO [-10, 5])'
-            : 'g00 vs r (clip [-10, 5])';
+            ? 'g₀₀ vs r (SATURADO [-10, 5])'
+            : 'g₀₀ vs r (clip [-10, 5])';
         }
 
         if (graficaCurvatura) {
-          graficaCurvatura.data.datasets[0].label = `ARC (ñ = ${n.toFixed(2)})`;
+          graficaCurvatura.data.datasets[0].label = `ARC perfil (ñ = ${n.toFixed(2)})`;
           graficaCurvatura.data.datasets[0].data = rLabels.map(x => calcularG00(x, m, n));
           if (graficaCurvatura.data.datasets[1]) {
             graficaCurvatura.data.datasets[1].data = rLabels.map(x => calcularSchwarzschild(x, m));
@@ -897,7 +930,7 @@
           `ñ_calc = (ħ·ω)/(m·c²) = ${escaparHtml(nCalc.toFixed(6))} | Objetivo ñ = ${escaparHtml(n.toFixed(6))}<br>` +
           `Residuo R = ñ·m·c² - ħ·ω = <span style="white-space:nowrap;">${escaparHtml(residuoEnergia.toExponential(3))} J</span> | ` +
           `<span style="color:${coincide ? 'var(--success)' : 'var(--warning)'};">` +
-          `${coincide ? '✔ COINCIDE CON ESTADO ACTUAL' : '△ DESVIACIÓN RESPECTO A ñ (calibración dependiente del estado)'}</span>`;
+          `${coincide ? '✔ CONSISTENTE CON ESTADO ACTUAL' : '△ DESVIACIÓN RESPECTO A ñ (calibración dependiente del estado)'}</span>`;
       }
 
       function restaurarValoresIniciales() {
